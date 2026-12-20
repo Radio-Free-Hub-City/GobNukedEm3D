@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------
--- Gob Nuked 'Em 3D
+-- Gob Nuked 'Em 3D (WoW: Forever Compatible)
 -- Author: Ken Buckler - Radio Free Hub City
 -------------------------------------------------------------------------------
 
@@ -65,7 +65,7 @@ ohModel:SetAllPoints(fpFrame)
 -- Toggle FPS Mode Button
 local toggleBtn = CreateFrame("Button", "GobNukedEm3DToggle", UIParent, "UIPanelButtonTemplate")
 toggleBtn:SetSize(150, 26)
-toggleBtn:SetPoint("TOP", UIParent, "TOP", -80, -30)
+toggleBtn:SetPoint("TOP", UIParent, "TOP", -160, -30)
 toggleBtn:SetText("Toggle FPS Mode")
 
 -- Configure FPS Mode Button
@@ -73,6 +73,12 @@ local configBtn = CreateFrame("Button", "GobNukedEm3DConfigBtn", UIParent, "UIPa
 configBtn:SetSize(150, 26)
 configBtn:SetPoint("LEFT", toggleBtn, "RIGHT", 10, 0)
 configBtn:SetText("Configure FPS Mode")
+
+-- Toggle Doom Bar (Floating Character Info UI) Button
+local doomToggleBtn = CreateFrame("Button", "GobNukedEm3DDoomToggle", UIParent, "UIPanelButtonTemplate")
+doomToggleBtn:SetSize(150, 26)
+doomToggleBtn:SetPoint("LEFT", configBtn, "RIGHT", 10, 0)
+doomToggleBtn:SetText("Toggle Doom Bar")
 
 -------------------------------------------------------------------------------
 -- 3. VISIBILITY & MOUNT CAMERA ENGINE
@@ -401,9 +407,18 @@ local function GetWeaponItemID(slotID)
         local customID = tonumber(overrideVal) or GetItemInfoInstant(overrideVal)
         if customID then return customID end
     end
+    
+    local checkSlot = slotID
+
+    if isMH and (currentType == "GUN" or currentType == "BOW") then
+        local ok, item = pcall(GetInventoryItemID, "player", 18)
+        if ok and item then
+            checkSlot = 18
+        end
+    end
 
     if ItemSlotLocation and C_Transmog and C_Transmog.GetSlotInfo then
-        local slotLoc = ItemSlotLocation:CreateFromEquipmentSlot(slotID)
+        local slotLoc = ItemSlotLocation:CreateFromEquipmentSlot(checkSlot)
         if slotLoc and slotLoc:IsValid() then
             local isTransmogrified, _, _, _, _, _, _, _, sourceID = C_Transmog.GetSlotInfo(slotLoc)
             if isTransmogrified and sourceID and sourceID > 0 then
@@ -417,7 +432,8 @@ local function GetWeaponItemID(slotID)
         end
     end
 
-    return GetInventoryItemID("player", slotID)
+    local ok, itemID = pcall(GetInventoryItemID, "player", checkSlot)
+    return ok and itemID or nil
 end
 
 local function RenderSlot(modelFrame, slotID)
@@ -444,8 +460,8 @@ local function RenderSlot(modelFrame, slotID)
                 return
             end
         else
-            local itemID = GetItemInfoInstant(overrideVal)
-            if itemID then
+            local ok, itemID = pcall(GetItemInfoInstant, overrideVal)
+            if ok and itemID then
                 modelFrame:SetItem(itemID)
                 return
             end
@@ -504,23 +520,27 @@ local function CreateDoomSection(parent, leftOffset, width, labelText)
     text:SetPoint("CENTER", panel, "CENTER", 0, 4)
     text:SetTextColor(0.95, 0.15, 0.15, 1)
 
-    local lbl = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local lbl = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lbl:SetPoint("BOTTOM", panel, "TOP", 0, 3)
     lbl:SetText(labelText)
     lbl:SetTextColor(0.7, 0.7, 0.7, 1)
 
-    return bar, text, lbl
+    return bar, text, lbl, panel
 end
 
 -- AMMO (Panel 1)
-local doomAmmoBar, doomAmmoText, doomAmmoLabel = CreateDoomSection(doomFrame, 10, 110, "AMMO")
+local doomAmmoBar, doomAmmoText, doomAmmoLabel, doomAmmoPanel = CreateDoomSection(doomFrame, 10, 110, "AMMO")
 doomAmmoBar:SetStatusBarColor(0.95, 0.6, 0.1)
+doomAmmoPanel:Hide()
 
--- HEALTH (Panel 2)
-local doomHealthBar, doomHealthText, _ = CreateDoomSection(doomFrame, 125, 110, "HEALTH")
+-- POWER (Panel 2)
+local doomPowerBar, doomPowerText, doomPowerLabel, doomPowerPanel = CreateDoomSection(doomFrame, 10, 110, "MANA")
+
+-- HEALTH (Panel 3)
+local doomHealthBar, doomHealthText, _, doomHealthPanel = CreateDoomSection(doomFrame, 125, 110, "HEALTH")
 doomHealthBar:SetStatusBarColor(0.85, 0.1, 0.1)
 
--- 3D PORTRAIT MODEL (Panel 3)
+-- 3D PORTRAIT (Panel 4)
 local doomPortraitPanel = CreateFrame("Frame", "GobNukedEm3DDoomPortrait", doomFrame)
 doomPortraitPanel:SetSize(70, 50)
 doomPortraitPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 240, -29)
@@ -534,7 +554,7 @@ portraitBorder:SetPoint("TOPLEFT", doomPortraitPanel, "TOPLEFT", -1, 1)
 portraitBorder:SetPoint("BOTTOMRIGHT", doomPortraitPanel, "BOTTOMRIGHT", 1, -1)
 portraitBorder:SetColorTexture(0.4, 0.4, 0.4, 1)
 
-local portraitLabel = doomFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+local portraitLabel = doomPortraitPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 portraitLabel:SetPoint("BOTTOM", doomPortraitPanel, "TOP", 0, 3)
 portraitLabel:SetText("HERO")
 portraitLabel:SetTextColor(0.7, 0.7, 0.7, 1)
@@ -542,8 +562,8 @@ portraitLabel:SetTextColor(0.7, 0.7, 0.7, 1)
 local doomPortraitModel = CreateFrame("PlayerModel", nil, doomPortraitPanel)
 doomPortraitModel:SetAllPoints(doomPortraitPanel)
 
--- ARMOR (Panel 4)
-local doomArmorBar, doomArmorText, _ = CreateDoomSection(doomFrame, 315, 135, "ARMOR")
+-- ARMOR (Panel 5)
+local doomArmorBar, doomArmorText, _, doomArmorPanel = CreateDoomSection(doomFrame, 315, 135, "ARMOR")
 doomArmorBar:SetStatusBarColor(0.2, 0.55, 0.9)
 
 -- Dragging Handlers
@@ -559,86 +579,167 @@ doomFrame:SetScript("OnDragStop", function(self)
     GobNukedEm3DDB.doomBarPos = { point = point, relativePoint = relativePoint, x = x, y = y }
 end)
 
--- Midnight 12.0 Secret-Safe Update Functions
 local function UpdateDoomPortrait()
     if not doomFrame:IsShown() then return end
-    doomPortraitModel:ClearModel()
-    doomPortraitModel:SetUnit("player")
-    doomPortraitModel:SetPortraitZoom(1)
-    doomPortraitModel:SetPosition(0, 0, 0)
+    pcall(function()
+        doomPortraitModel:ClearModel()
+        doomPortraitModel:SetUnit("player")
+        if doomPortraitModel.SetPortraitZoom then doomPortraitModel:SetPortraitZoom(1) end
+        if doomPortraitModel.SetCamera then doomPortraitModel:SetCamera(0) end
+        doomPortraitModel:SetPosition(0, 0, 0)
+    end)
 end
 
 local function UpdateDoomHealth()
     if not doomFrame:IsShown() then return end
     
-    local hp = UnitHealth("player")
-    local maxHp = UnitHealthMax("player")
+    local okHp, hp = pcall(UnitHealth, "player")
+    local okMax, maxHp = pcall(UnitHealthMax, "player")
     
-    pcall(function()
-        doomHealthBar:SetMinMaxValues(0, maxHp or 1)
-        doomHealthBar:SetValue(hp or 0)
-    end)
+    if okHp and okMax then
+        pcall(function()
+            doomHealthBar:SetMinMaxValues(0, maxHp or 1)
+            doomHealthBar:SetValue(hp or 0)
+        end)
+    end
 
-    -- Midnight Secret-Safe Rounded Percentage Display Logic
     if UnitHealthPercent then
         local curve = CurveConstants and CurveConstants.ScaleTo100
-        local pct = UnitHealthPercent("player", true, curve)
+        local okPct, pct = pcall(UnitHealthPercent, "player", true, curve)
         
-        if issecretvalue(pct) then
-            pcall(function()
-                doomHealthText:SetFormattedText("%.0f%%", pct)
-            end)
-        elseif type(pct) == "number" then
+        if okPct and issecretvalue(pct) then
+            pcall(function() doomHealthText:SetFormattedText("%.0f%%", pct) end)
+        elseif okPct and type(pct) == "number" then
             local val = (pct <= 1.0 and not curve) and (pct * 100) or pct
-            doomHealthText:SetText(math.floor(val + 0.5) .. "%")
-        elseif pct then
-            pcall(function()
-                doomHealthText:SetFormattedText("%.0f%%", pct)
-            end)
+            pcall(function() doomHealthText:SetText(math.floor(val + 0.5) .. "%") end)
+        elseif okPct and pct then
+            pcall(function() doomHealthText:SetFormattedText("%.0f%%", pct) end)
         end
-    elseif not issecretvalue(hp) and not issecretvalue(maxHp) then
+    elseif okHp and okMax and not issecretvalue(hp) and not issecretvalue(maxHp) then
         local maxVal = (maxHp and maxHp > 0) and maxHp or 1
         local currentHp = hp or 0
         local pct = math.floor(((currentHp / maxVal) * 100) + 0.5)
-        doomHealthText:SetText(pct .. "%")
+        pcall(function() doomHealthText:SetText(pct .. "%") end)
     else
         pcall(function()
-            doomHealthText:SetFormattedText("%.0f%%", hp)
+            if hp then doomHealthText:SetFormattedText("%.0f%%", hp) end
         end)
     end
 end
 
-local function UpdateDoomAmmo()
+local lastHasAmmo = nil
+
+local function UpdateDoomPowerAndAmmo()
     if not doomFrame:IsShown() then return end
     
-    local powerType = UnitPowerType("player")
-    local power = UnitPower("player", powerType)
-    local maxPower = UnitPowerMax("player", powerType)
+    local hasAmmo = false
+    local ammoCount = 0
+
+    -- Primary Check: Stack size in Ammo slot (Slot 0)
+    local okSlot0, count0 = pcall(GetInventoryItemCount, "player", 0)
+    if okSlot0 and type(count0) == "number" and count0 > 0 then
+        hasAmmo = true
+        ammoCount = count0
+        
+        -- Try to get total bag count instead of just slot stack
+        local okId, itemID = pcall(GetInventoryItemID, "player", 0)
+        if okId and itemID then
+            local okTotal, totalCount = pcall(GetItemCount, itemID)
+            if okTotal and type(totalCount) == "number" and totalCount > 0 then
+                ammoCount = totalCount
+            end
+        end
+    end
+
+    -- Secondary Check: Thrown weapons stack size (Slot 18)
+    if not hasAmmo then
+        local okRanged, rangedCount = pcall(GetInventoryItemCount, "player", 18)
+        if okRanged and type(rangedCount) == "number" and rangedCount > 1 then
+            hasAmmo = true
+            ammoCount = rangedCount
+        end
+    end
+
+    if lastHasAmmo ~= hasAmmo then
+        if hasAmmo then
+            doomFrame:SetWidth(575)
+            doomAmmoPanel:Show()
+            doomPowerPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 125, -29)
+            doomHealthPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 240, -29)
+            doomPortraitPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 355, -29)
+            doomArmorPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 430, -29)
+        else
+            doomFrame:SetWidth(460)
+            doomAmmoPanel:Hide()
+            doomPowerPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 10, -29)
+            doomHealthPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 125, -29)
+            doomPortraitPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 240, -29)
+            doomArmorPanel:SetPoint("LEFT", doomFrame, "TOPLEFT", 315, -29)
+        end
+        lastHasAmmo = hasAmmo
+    end
+
+    if hasAmmo then
+        pcall(function()
+            doomAmmoBar:SetMinMaxValues(0, 2000)
+            doomAmmoBar:SetValue(math.min(ammoCount, 2000))
+            doomAmmoText:SetText(tostring(ammoCount))
+        end)
+    end
+    
+    local power, maxPower = 0, 1
+    local pType = 0
+    
+    if UnitPower then
+        pcall(function()
+            pType = UnitPowerType("player") or 0
+            power = UnitPower("player", pType) or 0
+            maxPower = UnitPowerMax("player", pType) or 1
+        end)
+    elseif UnitMana then
+        pcall(function()
+            power = UnitMana("player") or 0
+            maxPower = UnitManaMax("player") or 1
+        end)
+    end
+    
+    local powerName = "MANA"
+    local r, g, b = 0.2, 0.4, 0.9
+    
+    if pType == 1 then powerName = "RAGE"; r, g, b = 0.9, 0.1, 0.1
+    elseif pType == 3 then powerName = "ENERGY"; r, g, b = 0.9, 0.9, 0.1
+    elseif pType == 6 then powerName = "RUNIC"; r, g, b = 0.1, 0.8, 0.9
+    end
+    
+    pcall(function()
+        doomPowerLabel:SetText(powerName)
+        doomPowerBar:SetStatusBarColor(r, g, b)
+    end)
     
     if issecretvalue(power) or issecretvalue(maxPower) then
         pcall(function()
-            doomAmmoBar:SetMinMaxValues(0, maxPower)
-            doomAmmoBar:SetValue(power)
-            doomAmmoText:SetFormattedText("%.0f", power)
+            doomPowerBar:SetMinMaxValues(0, maxPower)
+            doomPowerBar:SetValue(power)
+            doomPowerText:SetFormattedText("%.0f", power)
         end)
     else
-        local maxVal = (maxPower and maxPower > 0) and maxPower or 1
-        local currentPower = power or 0
-        doomAmmoBar:SetMinMaxValues(0, maxVal)
-        doomAmmoBar:SetValue(currentPower)
-        if type(currentPower) == "number" then
-            doomAmmoText:SetText(tostring(math.floor(currentPower + 0.5)))
-        else
-            doomAmmoText:SetFormattedText("%.0f", currentPower)
-        end
+        pcall(function()
+            local maxVal = tonumber(maxPower) or 1
+            local curVal = tonumber(power) or 0
+            doomPowerBar:SetMinMaxValues(0, maxVal > 0 and maxVal or 1)
+            doomPowerBar:SetValue(curVal)
+            doomPowerText:SetText(tostring(math.floor(curVal + 0.5)))
+        end)
     end
 end
 
 local function UpdateDoomArmor()
     if not doomFrame:IsShown() then return end
     
-    local _, effectiveArmor = UnitArmor("player")
-    effectiveArmor = effectiveArmor or 0
+    local okArmor, arg1, arg2 = pcall(UnitArmor, "player")
+    if not okArmor then return end
+
+    local effectiveArmor = arg2 or arg1 or 0
     
     if issecretvalue(effectiveArmor) then
         pcall(function()
@@ -647,41 +748,43 @@ local function UpdateDoomArmor()
             doomArmorText:SetFormattedText("%.0f%%", effectiveArmor)
         end)
     else
-        local level = UnitLevel("player") or 80
+        local okLevel, level = pcall(UnitLevel, "player")
+        level = (okLevel and level) and level or 60
         local armorPct = 0
         
         if C_PaperDollInfo and C_PaperDollInfo.GetArmorEffectiveness then
-            local ok, mit = pcall(C_PaperDollInfo.GetArmorEffectiveness, effectiveArmor, level)
-            if ok and mit and not issecretvalue(mit) and type(mit) == "number" then
+            local okMit, mit = pcall(C_PaperDollInfo.GetArmorEffectiveness, effectiveArmor, level)
+            if okMit and mit and not issecretvalue(mit) and type(mit) == "number" then
                 armorPct = (mit <= 1.0) and (mit * 100) or mit
             end
         end
 
-        if armorPct == 0 and C_PaperDollInfo and C_PaperDollInfo.GetArmorEffectivenessAgainstTarget then
-            local ok, mit = pcall(C_PaperDollInfo.GetArmorEffectivenessAgainstTarget, effectiveArmor)
-            if ok and mit and not issecretvalue(mit) and type(mit) == "number" then
-                armorPct = (mit <= 1.0) and (mit * 100) or mit
-            end
+        if armorPct == 0 and effectiveArmor > 0 then
+            local mitigation = effectiveArmor / (effectiveArmor + 400 + (85 * level))
+            if mitigation > 0.75 then mitigation = 0.75 end 
+            armorPct = mitigation * 100
         end
 
         local displayPct = math.floor(armorPct + 0.5)
         displayPct = math.min(100, math.max(0, displayPct))
         
-        doomArmorBar:SetMinMaxValues(0, 100)
-        doomArmorBar:SetValue(displayPct)
-        doomArmorText:SetText(displayPct .. "%")
+        pcall(function()
+            doomArmorBar:SetMinMaxValues(0, 100)
+            doomArmorBar:SetValue(displayPct)
+            doomArmorText:SetText(displayPct .. "%")
+        end)
     end
 end
 
 local function UpdateAllDoomStats()
     UpdateDoomHealth()
-    UpdateDoomAmmo()
+    UpdateDoomPowerAndAmmo()
     UpdateDoomArmor()
     UpdateDoomPortrait()
 end
 
 local function UpdateDoomBarVisibility()
-    if GobNukedEm3DDB.showDoomBar and fpFrame:IsShown() then
+    if GobNukedEm3DDB.showDoomBar then
         doomFrame:Show()
         UpdateAllDoomStats()
     else
@@ -1099,6 +1202,14 @@ configBtn:SetScript("OnClick", function()
     end
 end)
 
+doomToggleBtn:SetScript("OnClick", function()
+    GobNukedEm3DDB.showDoomBar = not GobNukedEm3DDB.showDoomBar
+    if doomCheck then
+        doomCheck:SetChecked(GobNukedEm3DDB.showDoomBar == true)
+    end
+    UpdateDoomBarVisibility()
+end)
+
 SLASH_GOBNUKED1 = "/gn3d"
 SLASH_GOBNUKED2 = "/gobnuked"
 SlashCmdList["GOBNUKED"] = function(msg)
@@ -1130,9 +1241,18 @@ eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 -- Doom Bar Status & Portrait Events
 eventFrame:RegisterEvent("UNIT_HEALTH")
 eventFrame:RegisterEvent("UNIT_MAXHEALTH")
+
+-- Modern Retail Events
 eventFrame:RegisterEvent("UNIT_POWER_UPDATE")
 eventFrame:RegisterEvent("UNIT_MAXPOWER")
 eventFrame:RegisterEvent("UNIT_DISPLAYPOWER")
+
+-- Older Classic/WotLK Events (WoW: Forever compatibility)
+eventFrame:RegisterEvent("UNIT_MANA")
+eventFrame:RegisterEvent("UNIT_ENERGY")
+eventFrame:RegisterEvent("UNIT_RAGE")
+eventFrame:RegisterEvent("BAG_UPDATE")
+
 eventFrame:RegisterEvent("UNIT_STATS")
 eventFrame:RegisterEvent("UNIT_MODEL_CHANGED")
 eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
@@ -1165,8 +1285,9 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         end
     elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         if arg1 == "player" then UpdateDoomHealth() end
-    elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
-        if arg1 == "player" then UpdateDoomAmmo() end
+    elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" or event == "BAG_UPDATE" 
+        or event == "UNIT_MANA" or event == "UNIT_ENERGY" or event == "UNIT_RAGE" then
+        if arg1 == "player" or event == "BAG_UPDATE" then UpdateDoomPowerAndAmmo() end
     elseif event == "UNIT_STATS" then
         if arg1 == "player" then UpdateDoomArmor() end
     elseif event == "UNIT_MODEL_CHANGED" or event == "PLAYER_SPECIALIZATION_CHANGED" then
@@ -1179,12 +1300,20 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         UpdateStealthAlpha()
     elseif event == "PLAYER_MOUNT_DISPLAY_CHANGED" or event == "VEHICLE_UPDATE" then
         UpdateMountVisibility()
-    elseif event == "PLAYER_EQUIPMENT_CHANGED" and arg1 ~= 16 and arg1 ~= 17 then
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" and arg1 ~= 16 and arg1 ~= 17 and arg1 ~= 18 then
         UpdateDoomArmor()
         UpdateDoomPortrait()
+    elseif event == "UNIT_INVENTORY_CHANGED" then
+        if arg1 == "player" then
+            UpdateDoomPowerAndAmmo()
+            UpdateDoomArmor()
+        end
+        if fpFrame:IsShown() then
+            C_Timer.After(0.25, UpdateWeaponModels)
+        end
     else
         if fpFrame:IsShown() then
-            if event == "PLAYER_EQUIPMENT_CHANGED" or event == "TRANSMOGRIFY_SUCCESS" or event == "UNIT_INVENTORY_CHANGED" then
+            if event == "PLAYER_EQUIPMENT_CHANGED" or event == "TRANSMOGRIFY_SUCCESS" then
                 C_Timer.After(0.25, UpdateWeaponModels)
             end
         end
